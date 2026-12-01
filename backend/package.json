@@ -1,19 +1,25 @@
 {
-  "name": "backend",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "name": "instavault-backend",
+  "version": "5.0.0",
+  "private": true,
+  "description": "InstaVault API: authentication, workspaces, Apify scraping, media storage and Instagram publishing.",
+  "main": "server.js",
   "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "setup": "node scripts/setup-env.js",
+    "test": "node --test test/auth.test.js test/workspace.test.js"
+  },
   "dependencies": {
     "apify-client": "^2.25.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "helmet": "^8.1.0",
+    "nodemailer": "^7.0.0"
   }
 }
