@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth, useUi } from '../../context/hooks';
-import { formatDateTime } from '../../lib/format';
+import { formatDateTime, roleLabel } from '../../lib/format';
 
 const MODES = [
   { value: 'open', label: 'Open', hint: 'Anyone with the link can create an account and start straight away.' },
@@ -10,7 +10,7 @@ const MODES = [
 ];
 
 /** Administrator tools: who can sign up, and managing accounts. */
-export default function AdminCard() {
+export default function AdminCard({ onChange }) {
   const { user: me } = useAuth();
   const ui = useUi();
   const [users, setUsers] = useState(null);
@@ -39,6 +39,7 @@ export default function AdminCard() {
     setBusy(true);
     try {
       await task();
+      onChange?.();
     } catch (error) {
       ui.notify(error.message, 'error');
     } finally {
@@ -116,9 +117,10 @@ export default function AdminCard() {
 
   return (
     <div className="panel">
-      <h3 className="panel-title">Administrator: people and access</h3>
+      <h3 className="panel-title">People and access</h3>
       <p className="panel-subtitle">
-        Every person has a private workspace. Administrators manage accounts and the shared Apify token.
+        Administrators run this installation. Managers assign and follow up
+        tasks. Members do the content work. Everyone has a private workspace.
       </p>
 
       <fieldset className="choice-grid three" disabled={busy || !mode}>
@@ -191,10 +193,11 @@ export default function AdminCard() {
                       disabled={busy || isMe}
                       aria-label={`Role for ${item.name}`}
                       onChange={(event) =>
-                        patch(item, { role: event.target.value }, `${item.name} is now ${event.target.value === 'admin' ? 'an administrator' : 'a member'}.`)
+                        patch(item, { role: event.target.value }, `${item.name} is now: ${roleLabel(event.target.value)}.`)
                       }
                     >
                       <option value="user">Member</option>
+                      <option value="manager">Manager</option>
                       <option value="admin">Administrator</option>
                     </select>
                   </td>
@@ -274,6 +277,7 @@ export default function AdminCard() {
             <span>Role</span>
             <select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>
               <option value="user">Member</option>
+              <option value="manager">Manager</option>
               <option value="admin">Administrator</option>
             </select>
           </label>

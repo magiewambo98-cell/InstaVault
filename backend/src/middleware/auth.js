@@ -35,7 +35,15 @@ function createAuthMiddleware({ sessions, users }) {
     next();
   }
 
-  return { requireAuth, requireAdmin };
+  /** Administrators and managers run the team: they assign tasks. */
+  function requireManager(req, res, next) {
+    if (!['admin', 'manager'].includes(req.user?.role)) {
+      throw new HttpError(403, 'Manager permission is required.');
+    }
+    next();
+  }
+
+  return { requireAuth, requireAdmin, requireManager };
 }
 
 module.exports = { createAuthMiddleware };

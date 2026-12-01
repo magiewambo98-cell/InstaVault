@@ -9,6 +9,7 @@ export function useInstagram() {
   const [state, setState] = useState({
     loading: true,
     publishingReady: false,
+    canReadOtherAccounts: false,
     connections: [],
   });
 
@@ -23,6 +24,7 @@ export function useInstagram() {
       .then((result) => ({
         loading: false,
         publishingReady: result.publishingReady,
+        canReadOtherAccounts: result.canReadOtherAccounts,
         connections: result.connections,
       }))
       .catch(() => null)

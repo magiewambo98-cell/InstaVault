@@ -1,6 +1,6 @@
 {
   "name": "instavault-backend",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "private": true,
   "description": "InstaVault API: authentication, workspaces, Apify scraping, media storage and Instagram publishing.",
   "main": "server.js",
@@ -12,7 +12,8 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "setup": "node scripts/setup-env.js",
-    "test": "node --test test/auth.test.js test/workspace.test.js"
+    "create-admin": "node scripts/create-admin.js",
+    "test": "node --test test/auth.test.js test/workspace.test.js test/team.test.js"
   },
   "dependencies": {
     "apify-client": "^2.25.0",

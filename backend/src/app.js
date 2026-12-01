@@ -8,6 +8,7 @@ const { createUserStore } = require('./lib/users');
 const { createMailer } = require('./lib/mailer');
 const { createApify } = require('./lib/apify');
 const { createImages } = require('./lib/images');
+const { createGraph } = require('./lib/graph');
 const { HttpError } = require('./lib/http');
 const { createAuthMiddleware } = require('./middleware/auth');
 
@@ -17,6 +18,7 @@ const { apifyRoutes } = require('./routes/apify');
 const { mediaRoutes } = require('./routes/media');
 const { workspaceRoutes } = require('./routes/workspace');
 const { instagramRoutes } = require('./routes/instagram');
+const { taskRoutes } = require('./routes/tasks');
 
 const { version } = require('../package.json');
 
@@ -53,6 +55,7 @@ function createApp(config, overrides = {}) {
     mailer: createMailer(config),
     apify: createApify(config),
     images: createImages({ config, storage }),
+    graph: createGraph(config),
     auth: createAuthMiddleware({ sessions, users }),
     ...overrides,
   };
@@ -106,6 +109,7 @@ function createApp(config, overrides = {}) {
   app.use('/api', mediaRoutes(ctx));
   app.use('/api/workspace', workspaceRoutes(ctx));
   app.use('/api/instagram', instagramRoutes(ctx));
+  app.use('/api/tasks', taskRoutes(ctx));
   app.use('/api/admin', adminRoutes(ctx));
   app.use('/api', apifyRoutes(ctx));
 

@@ -23,6 +23,10 @@ services:
         generateValue: true
       - key: TOKEN_ENCRYPTION_KEY
         sync: false # 64 hex characters; see backend/.env.example
+      - key: ADMIN_EMAIL
+        sync: false # the administrator's sign-in email
+      - key: ADMIN_PASSWORD
+        sync: false # used once, to create that account
       - key: FRONTEND_URL
         value: https://instavault-frontend.onrender.com
       - key: PUBLIC_BASE_URL

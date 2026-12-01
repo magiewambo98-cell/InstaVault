@@ -1,7 +1,6 @@
 import { API_BASE } from '../api/client';
 import { PageHeading } from '../components/common';
 import { useAuth, useWorkspace } from '../context/hooks';
-import AdminCard from './settings/Admin';
 import ApifyCard from './settings/Apify';
 import { PasswordCard, ProfileCard } from './settings/Profile';
 
@@ -26,14 +25,13 @@ export default function Settings({ backendOnline }) {
   return (
     <section className="section-block">
       <PageHeading eyebrow="ACCOUNT AND CONFIGURATION" title="Settings">
-        Your sign-in details, the Apify account used for fetching
-        {isAdmin ? ', and who can use this InstaVault installation.' : '.'}
+        Your sign-in details and the Apify account used for fetching.
+        {isAdmin && ' People, roles and sign-up rules are on the Admin page.'}
       </PageHeading>
 
       <ProfileCard />
       <PasswordCard />
       <ApifyCard />
-      {isAdmin && <AdminCard />}
 
       <div className="panel">
         <h3 className="panel-title">This workspace</h3>

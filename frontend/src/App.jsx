@@ -6,9 +6,10 @@ import AuthProvider from './context/AuthProvider';
 import { useAuth } from './context/hooks';
 import UiProvider from './context/UiProvider';
 import WorkspaceProvider from './context/WorkspaceProvider';
-import { DEFAULT_PAGE, NAV_ITEMS } from './lib/navigation';
+import { DEFAULT_PAGE, pagesFor } from './lib/navigation';
 import { navigate, useRoute } from './lib/router';
 import Accounts from './pages/Accounts';
+import Admin from './pages/Admin';
 import AuthPage from './pages/AuthPage';
 import Dashboard from './pages/Dashboard';
 import Downloads from './pages/Downloads';
@@ -18,6 +19,7 @@ import Moderation from './pages/Moderation';
 import Publishing from './pages/Publishing';
 import Queue from './pages/Queue';
 import Settings from './pages/Settings';
+import Tasks from './pages/Tasks';
 
 const PAGES = {
   dashboard: Dashboard,
@@ -29,6 +31,8 @@ const PAGES = {
   accounts: Accounts,
   downloads: Downloads,
   settings: Settings,
+  tasks: Tasks,
+  admin: Admin,
 };
 
 /** Checks the server now, then every 30 s (every 5 s while it is down). */
@@ -63,7 +67,8 @@ function Screens() {
   const route = useRoute();
   const backendOnline = useBackendOnline();
 
-  const known = NAV_ITEMS.some((item) => item.id === route.page);
+  // Pages this person's role may open (the server enforces it too).
+  const known = pagesFor(user?.role).some((item) => item.id === route.page);
   const signedIn = status === 'signedIn';
 
   // Leave sign-in addresses once signed in, and unknown ones always.

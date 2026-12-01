@@ -1,5 +1,6 @@
 const express = require('express');
 const { HttpError, badRequest, rateLimit } = require('../lib/http');
+const { MEDIA_FIELDS, normaliseMedia } = require('../lib/graph');
 
 const MAX_CAROUSEL_IMAGES = 10;
 const MAX_CAPTION_LENGTH = 2200;
@@ -17,7 +18,7 @@ const MAX_CAPTION_LENGTH = 2200;
  * https address of this API that is reachable from the internet.
  */
 function instagramRoutes(ctx) {
-  const { config, storage, vault, images, auth } = ctx;
+  const { config, storage, vault, images, auth, graph } = ctx;
   const router = express.Router();
   const { paths } = storage;
 
@@ -25,39 +26,6 @@ function instagramRoutes(ctx) {
 
   const publishingReady = /^https:\/\//.test(config.publicBaseUrl);
   const pollDelay = config.isTest ? 5 : 2000;
-
-  async function graph(method, path, params) {
-    const url = new URL(`${config.instagramGraphUrl}${path}`);
-    const init = { method, signal: AbortSignal.timeout(30000) };
-
-    if (method === 'GET') {
-      Object.entries(params).forEach(([key, value]) =>
-        url.searchParams.set(key, value)
-      );
-    } else {
-      init.body = new URLSearchParams(params);
-    }
-
-    let response;
-    try {
-      response = await fetch(url, init);
-    } catch {
-      throw new HttpError(502, 'Could not reach Instagram. Try again shortly.');
-    }
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || data.error) {
-      throw new HttpError(
-        502,
-        `Instagram refused the request: ${
-          data.error?.error_user_msg ||
-          data.error?.message ||
-          `status ${response.status}`
-        }`
-      );
-    }
-    return data;
-  }
 
   const readConnections = (userId) =>
     storage.readJson(paths.instagram(userId), {});
@@ -75,6 +43,8 @@ function instagramRoutes(ctx) {
       success: true,
       publishingReady,
       publicBaseUrl: config.publicBaseUrl || null,
+      // Whether connected tokens can read OTHER accounts' public posts.
+      canReadOtherAccounts: config.instagramDiscovery,
       connections: Object.entries(connections).map(([id, connection]) =>
         describe(id, connection)
       ),
@@ -134,6 +104,119 @@ function instagramRoutes(ctx) {
       await storage.writeJson(paths.instagram(req.user.id), connections);
     });
     res.json({ success: true, message: 'Instagram connection removed.' });
+  });
+
+
+  // ---------------------------------------------------------------
+  // Free alternative to scraping: read posts through Instagram's API
+  // ---------------------------------------------------------------
+  //
+  // - a connected account's OWN posts work with any token
+  // - another professional account's public posts need a Facebook
+  //   Login token ("business discovery")
+
+  const usesFacebookLogin = config.instagramDiscovery;
+  const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+  const fetchLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: config.isTest ? 1000 : 10,
+    keyBy: (req) => `ig-fetch:${req.user.id}`,
+  });
+
+  router.post('/fetch', fetchLimiter, async (req, res) => {
+    const destinationId = String(req.body.destinationId || '');
+    const { startDate, endDate } = req.body;
+    const requested = String(req.body.username || '').trim().replace(/^@/, '');
+
+    if (!DATE_PATTERN.test(startDate || '') || !DATE_PATTERN.test(endDate || '')) {
+      throw badRequest('Choose a start date and an end date.');
+    }
+    const start = new Date(`${startDate}T00:00:00.000Z`);
+    const end = new Date(`${endDate}T23:59:59.999Z`);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+      throw badRequest('The start date must be on or before the end date.');
+    }
+    if (requested && !/^[a-zA-Z0-9._]{1,30}$/.test(requested)) {
+      throw badRequest('Enter a valid Instagram username.');
+    }
+
+    const connection = (await readConnections(req.user.id))[destinationId];
+    if (!connection) {
+      throw badRequest('Choose a connected Instagram account to read posts with.');
+    }
+
+    const own =
+      !requested || requested.toLowerCase() === connection.username.toLowerCase();
+
+    if (!own && !usesFacebookLogin) {
+      throw badRequest(
+        `This connection can only read @${connection.username}'s own posts. Reading other accounts needs a Facebook Login token (see docs/FETCHING.md).`
+      );
+    }
+
+    const username = own ? connection.username : requested;
+    const accessToken = vault.decrypt(connection.encryptedToken);
+    const limit = Math.max(
+      1,
+      Math.min(config.scrapeMaxPosts, Math.floor(Number(req.body.limit) || 50))
+    );
+
+    const collected = [];
+    let after = '';
+    let reachedStart = false;
+
+    // Newest first: stop at the limit or once posts are older than the range.
+    while (collected.length < limit && !reachedStart) {
+      const size = Math.min(50, limit - collected.length);
+      let page;
+
+      if (own) {
+        page = await graph('GET', `/${connection.igUserId}/media`, {
+          fields: MEDIA_FIELDS,
+          limit: String(size),
+          ...(after ? { after } : {}),
+          access_token: accessToken,
+        });
+      } else {
+        const cursor = after ? `.after(${after})` : '';
+        const result = await graph('GET', `/${connection.igUserId}`, {
+          fields: `business_discovery.username(${username}){media${cursor}.limit(${size}){${MEDIA_FIELDS}}}`,
+          access_token: accessToken,
+        });
+        page = result.business_discovery?.media || {};
+      }
+
+      const items = page.data || [];
+      for (const item of items) {
+        if (new Date(item.timestamp) < start) {
+          reachedStart = true;
+          break;
+        }
+        collected.push(item);
+      }
+
+      after = page.paging?.cursors?.after || '';
+      if (!items.length || !after) break;
+    }
+
+    const posts = collected
+      .filter((item) => new Date(item.timestamp) <= end)
+      .map((item) => normaliseMedia(item, username))
+      .filter((post) => post.images.length);
+
+    images.warm(posts.flatMap((post) => post.images));
+
+    res.json({
+      success: true,
+      username,
+      sourceAccountId: username.toLowerCase(),
+      limit,
+      reachedLimit: collected.length >= limit,
+      totalPosts: posts.length,
+      totalImages: posts.reduce((sum, post) => sum + post.images.length, 0),
+      posts,
+    });
   });
 
   router.get('/history', async (req, res) => {

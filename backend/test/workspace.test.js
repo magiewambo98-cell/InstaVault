@@ -55,12 +55,9 @@ before(async () => {
   });
   server.ctx.images.warm = () => Promise.resolve();
 
-  const registered = await server.api('POST', '/api/auth/register', {
-    email: 'meg@example.com',
-    password: 'correct horse battery',
-  });
-  token = registered.body.token;
-  userId = registered.body.user.id;
+  const session = await server.login();
+  token = session.token;
+  userId = session.user.id;
 });
 
 after(async () => {

@@ -9,7 +9,6 @@ const VIEWS = ['login', 'register', 'forgot', 'reset', 'upgrade'];
 const COPY = {
   login: ['Welcome back', 'Sign in with your email address to open your workspace.'],
   register: ['Create your account', 'Each account gets its own private InstaVault workspace.'],
-  first: ['Set up InstaVault', 'Create the first account. It becomes the administrator of this installation.'],
   forgot: ['Reset your password', 'Enter your email address and we will help you choose a new password.'],
   reset: ['Choose a new password', 'This link works once and expires an hour after it was created.'],
   upgrade: ['Add your email address', 'Accounts created before email sign-in used a username. Confirm it once and add the email you will sign in with from now on.'],
@@ -40,11 +39,11 @@ export default function AuthPage({ route, backendOnline }) {
     return () => { cancelled = true; };
   }, [backendOnline]);
 
-  const firstRun = server?.hasUsers === false;
-  const requested = VIEWS.includes(route.page) ? route.page : 'login';
-  const view = firstRun && requested === 'login' ? 'register' : requested;
-  const signUpsClosed = server?.registrationMode === 'closed';
-  const [title, subtitle] = COPY[firstRun && view === 'register' ? 'first' : view];
+  // No administrator yet: the server owner has to finish the set-up.
+  const needsSetup = server?.needsSetup === true;
+  const view = VIEWS.includes(route.page) ? route.page : 'login';
+  const signUpsClosed = server?.registrationMode === 'closed' || needsSetup;
+  const [title, subtitle] = COPY[view];
 
   const go = (to) => {
     setError('');
@@ -105,7 +104,7 @@ export default function AuthPage({ route, backendOnline }) {
 
   const submitLabel = {
     login: 'Sign in',
-    register: firstRun ? 'Create administrator account' : 'Create account',
+    register: 'Create account',
     forgot: 'Send reset instructions',
     reset: 'Save new password',
     upgrade: 'Add email and sign in',
@@ -162,9 +161,24 @@ export default function AuthPage({ route, backendOnline }) {
 
         {done && <div className="notice notice-success" role="status"><span>{done}</span></div>}
 
-        {view === 'register' && signUpsClosed && !firstRun ? (
+        {needsSetup && (
+          <div className="notice notice-info" role="status">
+            <span>
+              This installation has no administrator yet. Whoever runs the
+              server sets <code>ADMIN_EMAIL</code> and{' '}
+              <code>ADMIN_PASSWORD</code> (or runs{' '}
+              <code>npm run create-admin</code>), then signs in here.
+            </span>
+          </div>
+        )}
+
+        {view === 'register' && signUpsClosed ? (
           <div className="notice notice-info">
-            <span>Sign-ups are closed. Ask an administrator to create an account for you.</span>
+            <span>
+              {needsSetup
+                ? 'Accounts can be created once the administrator has signed in.'
+                : 'Sign-ups are closed. Ask an administrator to create an account for you.'}
+            </span>
           </div>
         ) : (
           <>
@@ -237,7 +251,7 @@ export default function AuthPage({ route, backendOnline }) {
               </div>
             )}
 
-            {view === 'register' && server?.registrationMode === 'approval' && !firstRun && (
+            {view === 'register' && server?.registrationMode === 'approval' && (
               <p className="small-note">
                 An administrator approves new accounts before they can sign in.
               </p>
@@ -259,7 +273,7 @@ export default function AuthPage({ route, backendOnline }) {
         )}
 
         <div className="auth-footer">
-          {view === 'login' && !firstRun && (
+          {view === 'login' && (
             <>
               {!signUpsClosed && (
                 <p>New to InstaVault? <button className="auth-link" type="button" onClick={() => go('register')}>Create an account</button></p>
@@ -270,7 +284,7 @@ export default function AuthPage({ route, backendOnline }) {
               </p>
             </>
           )}
-          {view !== 'login' && !firstRun && (
+          {view !== 'login' && (
             <p>
               <button className="auth-link" type="button" onClick={() => go('login')}>← Back to sign in</button>
             </p>

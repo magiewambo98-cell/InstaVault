@@ -49,18 +49,21 @@ function authRoutes(ctx) {
     });
 
   // What the sign-in screen needs to know before anyone is signed in.
+  // What the sign-in screen needs to know before anyone is signed in.
   router.get('/config', async (req, res) => {
     const all = await users.list();
     res.json({
       success: true,
-      hasUsers: all.length > 0,
-      registrationMode: all.length
-        ? await settings.registrationMode()
-        : 'open',
+      // True until an administrator exists (see ADMIN_EMAIL in .env).
+      needsSetup: !all.some((user) => user.role === 'admin'),
+      registrationMode: await settings.registrationMode(),
       emailDelivery: Boolean(mailer),
     });
   });
 
+  // Self-registration only ever creates ordinary members. The
+  // administrator is defined by the installation (ADMIN_EMAIL or
+  // `npm run create-admin`), never by who happens to sign up first.
   router.post('/register', limiter, async (req, res) => {
     const email = cleanEmail(req.body.email);
     const password = cleanPassword(req.body.password, email);
@@ -69,9 +72,14 @@ function authRoutes(ctx) {
     const mode = await settings.registrationMode();
 
     const result = await users.mutate(async (all) => {
-      const first = all.length === 0;
+      if (!all.some((user) => user.role === 'admin')) {
+        throw new HttpError(
+          403,
+          'This InstaVault installation has no administrator yet. The person who runs the server needs to finish setting it up.'
+        );
+      }
 
-      if (!first && mode === 'closed') {
+      if (mode === 'closed') {
         throw new HttpError(
           403,
           'Registration is closed. Ask an administrator to create your account.'
@@ -82,20 +90,18 @@ function authRoutes(ctx) {
         throw new HttpError(409, 'An account with this email already exists.');
       }
 
-      const pending = !first && mode === 'approval';
+      const pending = mode === 'approval';
       const user = await users.build({
         email,
         name,
         password,
-        role: first ? 'admin' : 'user',
+        role: 'user',
         active: !pending,
         extra: pending ? { pendingApproval: true } : {},
       });
 
-      if (first) await users.adoptLegacyWorkspace(user.id);
-
       all.push(user);
-      return { user, first, pending };
+      return { user, pending };
     });
 
     if (result.pending) {
@@ -107,13 +113,7 @@ function authRoutes(ctx) {
       });
     }
 
-    return session(
-      result.user,
-      result.first
-        ? 'Administrator account created.'
-        : 'Account created.',
-      201
-    )(res);
+    return session(result.user, 'Account created.', 201)(res);
   });
 
   router.post('/login', limiter, async (req, res) => {

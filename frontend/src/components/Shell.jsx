@@ -1,7 +1,9 @@
 import { useAuth, useUi, useWorkspace } from '../context/hooks';
-import { initials } from '../lib/format';
+import { useEffect, useState } from 'react';
+import { api } from '../api/client';
+import { initials, roleLabel } from '../lib/format';
 import { navigate } from '../lib/router';
-import { NAV_ITEMS } from '../lib/navigation';
+import { pagesFor } from '../lib/navigation';
 
 const SAVE_LABELS = {
   saved: 'All changes saved',
@@ -10,14 +12,36 @@ const SAVE_LABELS = {
   error: 'Save failed — retrying',
 };
 
+/** Open tasks assigned to me; rechecked whenever the page changes. */
+function useOpenTaskCount(userId, page) {
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    api('/api/tasks')
+      .then((result) => {
+        if (cancelled) return;
+        setCount(result.tasks.filter(
+          (task) => task.assigneeId === userId && task.status !== 'done'
+        ).length);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [userId, page]);
+
+  return count;
+}
+
 /** Sidebar, top bar and the frame around every signed-in page. */
 export default function Shell({ page, backendOnline, children }) {
   const { user, signOut } = useAuth();
   const workspace = useWorkspace();
   const { confirm } = useUi();
 
-  const current = NAV_ITEMS.find((item) => item.id === page) || NAV_ITEMS[0];
+  const navItems = pagesFor(user.role);
+  const current = navItems.find((item) => item.id === page) || navItems[0];
   const counts = {
+    tasks: useOpenTaskCount(user.id, page),
     moderation: workspace.review.length,
     queue: workspace.queue.length,
     publishing: workspace.approved.length,
@@ -35,6 +59,8 @@ export default function Shell({ page, backendOnline, children }) {
       });
       if (!leave) return;
     }
+    // The next person to sign in starts on their own Dashboard.
+    navigate('login', { replace: true });
     signOut();
   };
 
@@ -55,7 +81,7 @@ export default function Shell({ page, backendOnline, children }) {
         <div className="workspace-label">WORKSPACE</div>
 
         <nav className="sidebar-nav" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => (
+          {navItems.map((item) => (
             <button
               className={`nav-item ${page === item.id ? 'active' : ''}`}
               key={item.id}
@@ -106,7 +132,7 @@ export default function Shell({ page, backendOnline, children }) {
               <span className="avatar">{initials(user.name)}</span>
               <span className="user-chip-text">
                 <strong>{user.name}</strong>
-                <small>{user.role === 'admin' ? 'Administrator' : 'Member'}</small>
+                <small>{roleLabel(user.role)}</small>
               </span>
             </button>
 

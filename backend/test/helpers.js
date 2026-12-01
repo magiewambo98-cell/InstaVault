@@ -5,6 +5,9 @@ const http = require('http');
 
 const { loadConfig } = require('../src/config');
 const { createApp } = require('../src/app');
+const { ensureAdmin } = require('../src/lib/bootstrap');
+
+const ADMIN = { email: 'meg@example.com', password: 'correct horse battery' };
 
 /** Starts the API on a random port with a throw-away data directory. */
 async function startServer({ env = {}, overrides = {} } = {}) {
@@ -16,11 +19,15 @@ async function startServer({ env = {}, overrides = {} } = {}) {
     TOKEN_ENCRYPTION_KEY: 'ab'.repeat(32),
     DATA_DIR: dataDirectory,
     REGISTRATION_MODE: 'approval',
+    ADMIN_EMAIL: ADMIN.email,
+    ADMIN_PASSWORD: ADMIN.password,
+    ADMIN_NAME: 'Meg',
     ...env,
   });
 
   const { app, ctx } = createApp(config, overrides);
   await ctx.storage.ensureDirectories();
+  await ensureAdmin(ctx);
 
   const server = await new Promise((resolve) => {
     const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
@@ -48,7 +55,12 @@ async function startServer({ env = {}, overrides = {} } = {}) {
     fs.rmSync(dataDirectory, { recursive: true, force: true });
   }
 
-  return { api, base, ctx, config, dataDirectory, close };
+  /** Signs in and returns `{ token, user }`. */
+  async function login(credentials = ADMIN) {
+    return (await api('POST', '/api/auth/login', credentials)).body;
+  }
+
+  return { api, login, base, ctx, config, dataDirectory, close };
 }
 
 /** Minimal stand-in for another HTTP service (used to fake Instagram). */
@@ -88,4 +100,4 @@ const TINY_JPEG = Buffer.concat([
   Buffer.alloc(64, 1),
 ]);
 
-module.exports = { startServer, startFakeService, TINY_JPEG };
+module.exports = { startServer, startFakeService, TINY_JPEG, ADMIN };

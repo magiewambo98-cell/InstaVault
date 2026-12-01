@@ -8,9 +8,10 @@ const {
 } = require('../lib/http');
 const { temporaryPassword } = require('../lib/security');
 const { issueResetLink } = require('./auth');
+const { ROLES } = require('../lib/users');
 
 function adminRoutes(ctx) {
-  const { config, users, settings, auth } = ctx;
+  const { config, users, settings, auth, storage } = ctx;
   const router = express.Router();
 
   router.use(auth.requireAuth, auth.requireAdmin);
@@ -24,6 +25,61 @@ function adminRoutes(ctx) {
     return target;
   }
 
+  // Everything the Admin dashboard shows on one screen.
+  router.get('/overview', async (req, res) => {
+    const all = await users.list();
+    const tasks = await storage.readJson(storage.paths.tasks, []);
+    const count = (list, status) =>
+      (list || []).filter((item) => item.status === status).length;
+
+    const people = await Promise.all(all.map(async (user) => {
+      const workspace =
+        (await storage.readJson(storage.paths.workspace(user.id), null)) || {};
+      const drafts = workspace.drafts || [];
+
+      return {
+        ...users.toPublic(user),
+        stats: {
+          folders: (workspace.folders || []).length,
+          posts: (workspace.posts || []).length,
+          drafts: drafts.length,
+          queued: count(drafts, 'Queued') || (workspace.queue || []).length,
+          approved: count(drafts, 'Approved'),
+          published: count(drafts, 'Published'),
+          lastSavedAt: workspace.updatedAt || null,
+          openTasks: tasks.filter(
+            (task) => task.assigneeId === user.id && task.status !== 'done'
+          ).length,
+        },
+      };
+    }));
+
+    const sum = (key) => people.reduce((total, person) => total + person.stats[key], 0);
+
+    res.json({
+      success: true,
+      registrationMode: await settings.registrationMode(),
+      totals: {
+        people: people.length,
+        active: people.filter((person) => person.active).length,
+        pending: people.filter((person) => person.pendingApproval).length,
+        administrators: people.filter((person) => person.role === 'admin').length,
+        managers: people.filter((person) => person.role === 'manager').length,
+        posts: sum('posts'),
+        drafts: sum('drafts'),
+        published: sum('published'),
+        openTasks: tasks.filter((task) => task.status !== 'done').length,
+        overdueTasks: tasks.filter(
+          (task) =>
+            task.status !== 'done' &&
+            task.dueDate &&
+            task.dueDate < new Date().toISOString().slice(0, 10)
+        ).length,
+      },
+      people,
+    });
+  });
+
   router.get('/users', async (req, res) => {
     res.json({
       success: true,
@@ -35,7 +91,7 @@ function adminRoutes(ctx) {
   router.post('/users', async (req, res) => {
     const email = cleanEmail(req.body.email);
     const name = cleanName(req.body.name, email.split('@')[0]);
-    const role = req.body.role === 'admin' ? 'admin' : 'user';
+    const role = ROLES.includes(req.body.role) ? req.body.role : 'user';
     const generated = !req.body.password;
     const password = generated
       ? temporaryPassword()
@@ -71,8 +127,8 @@ function adminRoutes(ctx) {
     if (active !== undefined && typeof active !== 'boolean') {
       throw badRequest('"active" must be true or false.');
     }
-    if (role !== undefined && !['admin', 'user'].includes(role)) {
-      throw badRequest('Role must be "admin" or "user".');
+    if (role !== undefined && !ROLES.includes(role)) {
+      throw badRequest('Role must be admin, manager or user.');
     }
     if (active === undefined && role === undefined) {
       throw badRequest('Nothing to update.');
@@ -85,14 +141,14 @@ function adminRoutes(ctx) {
       if (isSelf && active === false) {
         throw badRequest('You cannot deactivate your own account.');
       }
-      if (isSelf && role === 'user') {
+      if (isSelf && role !== undefined && role !== 'admin') {
         throw badRequest('You cannot remove your own administrator role.');
       }
 
       const losesAdmin =
         user.role === 'admin' &&
         user.active &&
-        (active === false || role === 'user');
+        (active === false || (role !== undefined && role !== 'admin'));
 
       if (losesAdmin && activeAdmins(all).length <= 1) {
         throw badRequest('At least one active administrator is required.');
@@ -129,6 +185,15 @@ function adminRoutes(ctx) {
     });
 
     await users.removeData(removed.id);
+
+    // Their tasks stay on the board, unassigned, so nothing is lost.
+    await storage.withLock('tasks', async () => {
+      const tasks = await storage.readJson(storage.paths.tasks, []);
+      tasks.forEach((task) => {
+        if (task.assigneeId === removed.id) task.assigneeId = null;
+      });
+      await storage.writeJson(storage.paths.tasks, tasks);
+    });
 
     res.json({
       success: true,

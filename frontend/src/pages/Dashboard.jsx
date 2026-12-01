@@ -3,12 +3,11 @@ import { api } from '../api/client';
 import { EmptyState } from '../components/common';
 import FetchForm from '../components/FetchForm';
 import PostGrid from '../components/PostGrid';
-import { useAuth, useWorkspace } from '../context/hooks';
+import { useWorkspace } from '../context/hooks';
 import { usePostActions } from '../context/usePostActions';
 import { navigate } from '../lib/router';
 
 export default function Dashboard() {
-  const { isAdmin } = useAuth();
   const { folders, posts, queue, approved, review, status } = useWorkspace();
   const post = usePostActions();
   const [apifyReady, setApifyReady] = useState(true);
@@ -74,29 +73,15 @@ export default function Dashboard() {
       <section className="panel fetch-panel">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">APIFY SCRAPER</span>
-            <h2>Fetch Instagram posts</h2>
-            <p>Choose a folder, enter a public source account and pick a date range.</p>
+            <span className="eyebrow">ADD CONTENT</span>
+            <h2>Bring in Instagram posts</h2>
+            <p>Scrape a public profile, read a connected account for free, or upload images yourself.</p>
           </div>
           <span className="panel-icon" aria-hidden="true">⌕</span>
         </div>
 
-        {!apifyReady && (
-          <div className="notice notice-error">
-            <span>
-              No Apify account is set up yet, so fetching will not work.{' '}
-              {isAdmin
-                ? 'Add a shared or personal Apify token in Settings.'
-                : 'Add your own Apify token in Settings, or ask an administrator to set up the shared account.'}
-            </span>
-            <button className="text-button" type="button" onClick={() => navigate('settings')}>
-              Open Settings
-            </button>
-          </div>
-        )}
-
         {folders.length ? (
-          <FetchForm />
+          <FetchForm apifyReady={apifyReady} />
         ) : (
           <EmptyState
             title={status === 'ready' ? 'Create your first folder' : 'Loading…'}

@@ -24,10 +24,39 @@ test('configuration refuses weak or missing secrets', () => {
   );
 });
 
-test('a fresh install invites the first administrator', async () => {
-  const { body } = await server.api('GET', '/api/auth/config');
-  assert.equal(body.hasUsers, false);
-  assert.equal(body.registrationMode, 'open');
+test('the administrator comes from the configuration, not from who signs up first', async () => {
+  const empty = await startServer({ env: { ADMIN_EMAIL: '', ADMIN_PASSWORD: '' } });
+
+  const config = await empty.api('GET', '/api/auth/config');
+  assert.equal(config.body.needsSetup, true);
+
+  const refused = await empty.api('POST', '/api/auth/register', {
+    email: 'first@example.com',
+    password: 'first-password',
+  });
+  assert.equal(refused.status, 403);
+  assert.match(refused.body.message, /no administrator/);
+  await empty.close();
+
+  assert.equal((await server.api('GET', '/api/auth/config')).body.needsSetup, false);
+  admin = await server.login();
+  assert.equal(admin.user.role, 'admin');
+  assert.equal(admin.user.email, 'meg@example.com');
+  assert.equal(admin.user.passwordHash, undefined);
+});
+
+test('the configured administrator is restored if demoted or deactivated', async () => {
+  const { ensureAdmin } = require('../src/lib/bootstrap');
+  const usersFile = path.join(server.dataDirectory, 'users.json');
+  const users = JSON.parse(fs.readFileSync(usersFile, 'utf8'));
+  users[0].role = 'user';
+  users[0].active = false;
+  fs.writeFileSync(usersFile, JSON.stringify(users));
+
+  assert.equal(await ensureAdmin(server.ctx), 'promoted');
+  assert.equal(await ensureAdmin(server.ctx), 'present');
+  admin = await server.login();
+  assert.equal(admin.user.role, 'admin');
 });
 
 test('registration validates email and password', async () => {
@@ -38,25 +67,10 @@ test('registration validates email and password', async () => {
   assert.equal(badEmail.status, 400);
 
   const shortPassword = await server.api('POST', '/api/auth/register', {
-    email: 'meg@example.com',
+    email: 'new@example.com',
     password: 'short',
   });
   assert.equal(shortPassword.status, 400);
-});
-
-test('the first account becomes an administrator and is signed in', async () => {
-  const { status, body } = await server.api('POST', '/api/auth/register', {
-    name: 'Meg',
-    email: 'Meg@Example.com',
-    password: 'correct horse battery',
-  });
-
-  assert.equal(status, 201);
-  assert.equal(body.user.role, 'admin');
-  assert.equal(body.user.email, 'meg@example.com');
-  assert.ok(body.token);
-  assert.equal(body.user.passwordHash, undefined);
-  admin = body;
 });
 
 test('duplicate emails are rejected', async () => {

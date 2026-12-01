@@ -2,6 +2,9 @@ const crypto = require('crypto');
 const fs = require('fs');
 const { hashPassword } = require('./security');
 
+/** admin: runs the installation · manager: assigns tasks · user: member */
+const ROLES = ['admin', 'manager', 'user'];
+
 function createUserStore(storage) {
   const { paths } = storage;
 
@@ -76,4 +79,4 @@ function createUserStore(storage) {
   return { list, mutate, build, toPublic, adoptLegacyWorkspace, removeData };
 }
 
-module.exports = { createUserStore };
+module.exports = { createUserStore, ROLES };

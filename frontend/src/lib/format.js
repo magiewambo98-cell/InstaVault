@@ -39,3 +39,7 @@ export const safeFileName = (value) =>
     .replace(/[^a-zA-Z0-9._-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60) || 'instavault';
+
+const ROLE_LABELS = { admin: 'Administrator', manager: 'Manager', user: 'Member' };
+
+export const roleLabel = (role) => ROLE_LABELS[role] || 'Member';

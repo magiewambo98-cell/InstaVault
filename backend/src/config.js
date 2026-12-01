@@ -90,6 +90,16 @@ function loadConfig(env = process.env) {
     instagramGraphUrl: (
       env.INSTAGRAM_GRAPH_URL || 'https://graph.instagram.com/v26.0'
     ).replace(/\/$/, ''),
+    // Reading OTHER accounts' posts ("business discovery") only exists
+    // on the Facebook Login flavour of the API.
+    instagramDiscovery:
+      env.INSTAGRAM_BUSINESS_DISCOVERY === 'true' ||
+      /graph\.facebook\.com/.test(env.INSTAGRAM_GRAPH_URL || ''),
+
+    // The administrator account that is guaranteed to exist.
+    adminEmail: (env.ADMIN_EMAIL || '').trim().toLowerCase(),
+    adminPassword: env.ADMIN_PASSWORD || '',
+    adminName: (env.ADMIN_NAME || '').trim(),
   };
 }
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PasswordField } from '../../components/common';
 import { useAuth, useUi } from '../../context/hooks';
+import { roleLabel } from '../../lib/format';
 
 export function ProfileCard() {
   const { user, updateProfile } = useAuth();
@@ -36,7 +37,7 @@ export function ProfileCard() {
     <form className="panel" onSubmit={submit}>
       <h3 className="panel-title">Your profile</h3>
       <p className="panel-subtitle">
-        {user.role === 'admin' ? 'Administrator' : 'Member'} · You sign in with your email address.
+        {roleLabel(user.role)} · You sign in with your email address.
       </p>
 
       <div className="form-grid">

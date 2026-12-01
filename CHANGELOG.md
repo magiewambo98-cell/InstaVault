@@ -1,5 +1,22 @@
 # Changelog
 
+## 5.1.0
+
+### Administrator, roles and tasks
+- The administrator is now defined by the installation (`ADMIN_EMAIL` / `ADMIN_PASSWORD`, or `npm run create-admin`) instead of being whoever registers first. Signing up only ever creates members.
+- New **Manager** role between administrator and member.
+- New **Admin** page (administrators only): installation totals, activity per person, and all people management (moved out of Settings).
+- New **Tasks** page: managers and administrators assign tasks with due dates and priorities; assignees move them through To do / In progress / Done and add notes. Open-task count in the sidebar.
+
+### Free ways to bring posts in
+- **Upload**: add a post from your own image files and caption — no accounts or tokens.
+- **Instagram API**: read a connected account's posts through Meta's official API (and other professional accounts with a Facebook Login token).
+- Apify remains available as the third source. See `docs/FETCHING.md`.
+
+### Other
+- Signing out returns to the sign-in address, so the next person starts on their own Dashboard.
+- `GET /api/auth/config` returns `needsSetup` instead of `hasUsers`.
+
 ## 5.0.0
 
 ### Sign-in and accounts

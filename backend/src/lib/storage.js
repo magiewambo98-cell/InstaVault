@@ -15,6 +15,7 @@ function createStorage(dataDirectory) {
     root: dataDirectory,
     users: path.join(dataDirectory, 'users.json'),
     settings: path.join(dataDirectory, 'settings.json'),
+    tasks: path.join(dataDirectory, 'tasks.json'),
     legacyWorkspace: path.join(dataDirectory, 'workspace.json'),
     userRoot: path.join(dataDirectory, 'users'),
     imageCache: path.join(dataDirectory, 'cache', 'images'),
