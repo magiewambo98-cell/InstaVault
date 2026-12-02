@@ -1,6 +1,6 @@
 {
   "name": "instavault",
-  "version": "5.1.0",
+  "version": "5.1.1",
   "private": true,
   "description": "Collect Instagram posts into folders, edit them, approve them and publish them.",
   "scripts": {

@@ -44,6 +44,7 @@ function loadConfig(env = process.env) {
 
   return {
     port: number(env.PORT, 5000),
+    host: env.IP || env.HOST || undefined,
     isProduction: env.NODE_ENV === 'production',
     isTest: env.NODE_ENV === 'test',
 

@@ -29,7 +29,9 @@ async function main() {
   ctx.images.prune().catch(() => {});
   setInterval(() => ctx.images.prune().catch(() => {}), 60 * 60 * 1000).unref();
 
-  const server = app.listen(config.port, () => {
+  // Hosts such as alwaysdata say which address to listen on (IP);
+  // elsewhere `undefined` means "all addresses".
+  const server = app.listen(config.port, config.host, () => {
     console.log(`InstaVault API listening on port ${config.port}`);
     console.log(`Data directory: ${config.dataDirectory}`);
     console.log(`Allowed origins: ${config.allowedOrigins.join(', ')}`);

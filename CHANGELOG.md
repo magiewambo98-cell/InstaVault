@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.1.1
+
+- Deployment for **alwaysdata + Vercel**: `backend/scripts/deploy-alwaysdata.sh` (install / update, creates `.env`, keeps data outside the code folder), `backend/scripts/backup.sh`, `frontend/vercel.json`, and `docs/DEPLOY.md`.
+- The server listens on the address given in `IP` (or `HOST`) when the host provides one.
+- Example settings files renamed to `env.example` (no leading dot) so GitHub's web upload does not skip them.
+- Removed the Render blueprint (its free tier deletes data on every restart) and leftover files from version 4 (`App.css`, `index.css`, `assets/`, `icons.svg`).
+
 ## 5.1.0
 
 ### Administrator, roles and tasks
@@ -56,7 +63,7 @@
 ### Structure
 - Backend split from one 1,250-line file into config, libraries, middleware and route modules, with 25 API tests.
 - Frontend split from one 3,950-line component into pages, components, context providers and pure logic modules, with tests for the workspace rules.
-- README, `.env.example` files, CI workflow, Render blueprint.
+- README, example settings files, CI workflow.
 
 ### Changed API routes
 - `PUT /api/workspace` body is now `{ workspace, baseRevision }`.

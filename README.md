@@ -19,7 +19,7 @@ Every person signs in with an **email address and password** and has their own p
 - [Accounts and sign-in](#accounts-and-sign-in)
 - [Roles and tasks](#roles-and-tasks)
 - [Upgrading from version 4](#upgrading-from-version-4)
-- [Deploying](#deploying)
+- [Deploying](#deploying) → [docs/DEPLOY.md](docs/DEPLOY.md)
 - [API overview](#api-overview)
 - [Tests](#tests)
 - [Security notes](#security-notes)
@@ -56,7 +56,7 @@ instavault/
 │   │   ├── lib/             storage, security, users, images, apify, mailer
 │   │   ├── middleware/      session checks
 │   │   └── routes/          auth, admin, apify (+ scraping), media, workspace, instagram, tasks
-│   ├── scripts/             setup-env.js (creates .env) · create-admin.js
+│   ├── scripts/             setup-env.js · create-admin.js · deploy-alwaysdata.sh · backup.sh
 │   └── test/                API tests (node:test, no extra dependencies)
 ├── frontend/                React 19 + Vite
 │   └── src/
@@ -66,9 +66,9 @@ instavault/
 │       ├── components/      shell, post grid, editor, crop tool, dialogs
 │       ├── pages/           one file per screen
 │       └── styles/          app.css (theme) + extras.css
+├── docs/DEPLOY.md           step-by-step: alwaysdata + Vercel
 ├── docs/FETCHING.md         the three ways to bring posts in (two are free)
 ├── docs/PUBLISHING.md       setting up direct Instagram publishing
-├── render.yaml              one-click Render deployment
 └── .github/workflows/ci.yml lint, tests and build on every push
 ```
 
@@ -92,7 +92,7 @@ Instagram's image links expire after a few days, so fetched images are copied in
 
 ### Backend (`backend/.env`)
 
-`backend/.env.example` documents every variable. The important ones:
+`backend/env.example` documents every variable (copy it to a file named `.env`, or let `npm run setup` do it). The important ones:
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
@@ -158,20 +158,28 @@ Two behaviour changes to know about:
 
 ## Deploying
 
-The frontend is a static site; the backend is a Node server that needs a **persistent disk**.
+The backend needs a host whose files **persist**; the frontend is a static site.
 
-### Render
+**Recommended free setup: alwaysdata (backend) + Vercel (frontend).** Follow
+[docs/DEPLOY.md](docs/DEPLOY.md) — it covers installing, connecting the two,
+updating, backups and troubleshooting. In short:
 
-`render.yaml` describes both services. In Render choose **New → Blueprint**, pick the repository, then:
+```bash
+# on alwaysdata, over SSH
+git clone https://github.com/<you>/InstaVault.git && cd InstaVault/backend
+bash scripts/deploy-alwaysdata.sh      # installs, creates .env, asks for the admin
+```
 
-1. Set `TOKEN_ENCRYPTION_KEY` (64 hex characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
-2. After the first deploy, replace the example URLs in `FRONTEND_URL`, `PUBLIC_BASE_URL` and `VITE_API_URL` with the real ones and redeploy.
+Then create a Node.js site (command `node server.js`, working directory the
+`backend` folder), import the repository in Vercel with **Root Directory**
+`frontend` and `VITE_API_URL` set to the backend's address, and put the Vercel
+address in `FRONTEND_URL`.
 
-> **Important:** without a persistent disk, Render's filesystem is wiped on every deploy and restart – all accounts, workspaces and images disappear. The blueprint attaches a disk and points `DATA_DIR` at it. Check Render's current pricing; disks are normally a paid feature. If you already run the backend without a disk, copy `backend/data/` off the server before redeploying.
+> **Avoid hosts with a temporary filesystem** (for example Render's free web
+> services): every restart or redeploy wipes all accounts, workspaces and
+> images. If you must use one, attach a persistent disk and point `DATA_DIR` at it.
 
-Instances that sleep when idle take up to a minute to wake. The app shows "Cannot reach the server" and reconnects by itself.
-
-### Anywhere else
+### Any other server
 
 ```bash
 # backend

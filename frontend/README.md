@@ -10,4 +10,4 @@ npm test         # workspace-logic tests
 npm run build    # production build in dist/
 ```
 
-Set `VITE_API_URL` (see `.env.example`) to point at a deployed backend.
+Set `VITE_API_URL` (see `env.example`) to point at a deployed backend.

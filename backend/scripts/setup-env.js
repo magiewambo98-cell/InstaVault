@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Creates backend/.env from .env.example with freshly generated
+ * Creates backend/.env from env.example with freshly generated
  * secrets. Does nothing if .env already exists.
  */
 const fs = require('fs');
@@ -16,7 +16,7 @@ if (fs.existsSync(target)) {
 }
 
 const contents = fs
-  .readFileSync(path.join(root, '.env.example'), 'utf8')
+  .readFileSync(path.join(root, 'env.example'), 'utf8')
   .replace(/^JWT_SECRET=.*$/m, `JWT_SECRET=${crypto.randomBytes(48).toString('hex')}`)
   .replace(
     /^TOKEN_ENCRYPTION_KEY=.*$/m,
